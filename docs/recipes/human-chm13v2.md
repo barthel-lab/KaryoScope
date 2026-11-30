@@ -128,9 +128,11 @@ Three values are not `1`. `nonrepeat` is `2`, so a k-mer a repeat class shares w
 
 ## 5. `gene` — RefSeq
 
+The database uses RefSeq annotation release RS_2025_08. Download it from the release's own directory. The assembly directory (`genomes/all/GCF/009/914/755/...`) holds only the newest release, which changes over time and gives a different gene set.
+
 ```bash
 curl -L -o CHM13.gtf.gz \
-  https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/009/914/755/GCF_009914755.1_T2T-CHM13v2.0/GCF_009914755.1_T2T-CHM13v2.0_genomic.gtf.gz
+  https://ftp.ncbi.nlm.nih.gov/genomes/all/annotation_releases/9606/GCF_009914755.1-RS_2025_08/GCF_009914755.1_T2T-CHM13v2.0_genomic.gtf.gz
 
 sha256sum CHM13.gtf.gz
 # fd8a27c06da23b4defc140d1bb03f5f0eb8b5ba780eeee6730617fe709c6a16e
