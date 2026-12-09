@@ -1,0 +1,17 @@
+[package]
+name         = "kst_read_calls"
+version      = "0.1.0"
+edition      = "2024"
+description  = "Per-read chains of stranded cytoband segments, and per-band k-mer totals, from the two .kst tracks of one read set"
+publish      = false
+
+[dependencies]
+# karyozip v0.3.2, the release whose CLI the environments carry. Pinned by rev so the smoothing (and so the
+# chains) cannot drift under the tool. A git dependency because build.rs needs the whole clone (../c).
+karyozip = { git = "https://github.com/AndreaGuarracino/karyozip", rev = "4ed3a45a739ca46807e9e5ac52c8fe04e932addb" }
+rayon    = "1.12.0"
+
+[profile.release]
+opt-level     = 3
+lto           = "fat"
+codegen-units = 1

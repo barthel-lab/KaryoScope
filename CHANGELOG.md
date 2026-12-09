@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`karyoscope read-chains`: per-read chains of cytoband segments from reads.**
+  The step between `annotate --format kst` on a read set and a karyotype from
+  reads. It takes the merged cytoband `.kst` and the per-set strand `.kst` of the
+  same reads and writes, per read, the runs of one cytoband label of at least
+  `--min-segment` positions (default 2000, for HiFi) in read order, each with its
+  strand and its plus, minus, both and novel k-mer positions, and the k-mer total
+  of every band. The work is done by a new Rust binary, `native/kst_read_calls`,
+  which reads both tracks through the karyozip library (pinned to v0.3.2) without
+  decoding either to text on disk: 9 seconds and 0.5 GB for a 23 Gb Revio cell.
+  Build it with `cargo build --release --manifest-path native/kst_read_calls/Cargo.toml`.
 - **Strand-dependent feature sets survive scaffolding.** A manifest may declare
   `feature_set_options.<set>.flip_labels` -- how each label changes when a contig
   is reverse-complemented -- e.g. `plus: minus, minus: plus` for the `strand` set

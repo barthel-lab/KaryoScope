@@ -56,6 +56,7 @@ _LAZY_COMMANDS: dict[str, str] = {
     "scaffold": "karyoscope.commands.scaffold:cmd",
     "remap-bed": "karyoscope.commands.remap_bed:cmd",
     "bin": "karyoscope.commands.bin_cmd:cmd",
+    "read-chains": "karyoscope.commands.read_chains:cmd",
     "centromeres": "karyoscope.commands.centromeres:cmd",
     "karyotype": "karyoscope.commands.karyotype:cmd",
     "info": "karyoscope.commands.info:cmd",
