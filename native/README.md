@@ -1,4 +1,4 @@
-# `native/` — KaryoScope C++ helpers
+# `native/` — KaryoScope native helpers
 
 This directory holds the C++ code that KaryoScope uses for its
 performance-critical k-mer querying. The Python package (`src/karyoscope/`)
@@ -14,11 +14,15 @@ native/
 ├── external/                       # vendored third-party code (read-only)
 │   ├── kmc_api/                    # KMC 3.2.4 API headers + sources (GPL-3)
 │   └── cxxopts/cxxopts.hpp         # cxxopts 3.2.0 single-header (MIT)
-└── get_featureIDs/                 # one binary per subdirectory
-    ├── Makefile
-    ├── get_featureIDs.cpp
-    └── build/                      # gitignored, created by `make`
-        └── get_featureIDs
+├── get_featureIDs/                 # one binary per subdirectory
+│   ├── Makefile
+│   ├── get_featureIDs.cpp
+│   └── build/                      # gitignored, created by `make`
+│       └── get_featureIDs
+└── kst_read_calls/                 # Rust: per-read chains from two .kst tracks (`karyoscope read-chains`)
+    ├── Cargo.toml, Cargo.lock
+    ├── src/main.rs
+    └── target/                     # gitignored, created by `cargo build`
 ```
 
 ## Building
@@ -47,6 +51,25 @@ available, with a fallback to plain `-lz`. If `CONDA_PREFIX` is set in
 the environment, its `include/` and `lib/` directories are added to the
 search paths so conda installs of zlib work without further
 configuration.
+
+## `kst_read_calls`
+
+A Rust binary behind [`karyoscope read-chains`](../docs/commands/read-chains.md). It reads the
+cytoband and the strand `.kst` track of one read set through the karyozip library and writes per-read
+chains of cytoband segments and per-band k-mer totals.
+
+```bash
+cargo build --release --locked --manifest-path native/kst_read_calls/Cargo.toml
+```
+
+It needs a Rust toolchain (edition 2024, so Rust 1.85 or newer) and a C compiler with OpenMP, which
+karyozip's build script uses. karyozip is a git dependency pinned by commit to release v0.3.2, so the
+smoothing inside the binary is the smoothing of that release whatever `karyozip` is on `PATH`. Bump
+the pin and `Cargo.lock` together, and compare the output on a real sample before and after.
+
+The Python side (`src/karyoscope/core/read_chains.py`) finds the binary through
+`$KARYOSCOPE_KST_READ_CALLS`, then `kst_read_calls` on `$PATH`, then
+`native/kst_read_calls/target/release/kst_read_calls`.
 
 ## Vendored code
 

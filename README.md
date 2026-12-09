@@ -330,6 +330,7 @@ Pass `--format pdf` or `--format png` (repeatable) to additionally produce those
 | [`karyoscope annotate`](docs/commands/annotate.md) | Annotate sequences with *k*-mer features |
 | [`karyoscope scaffold`](docs/commands/scaffold.md) | Order, orient, and rename assembly contigs |
 | [`karyoscope remap-bed`](docs/commands/remap-bed.md) | Apply an existing scaffold map to a separately-annotated BED |
+| [`karyoscope read-chains`](docs/commands/read-chains.md) | Reduce the cytoband and strand `.kst` tracks of a read set to per-read chains of cytoband segments |
 | [`karyoscope bin`](docs/commands/bin.md) | Aggregate base-pair annotations into larger bins |
 | [`karyoscope centromeres`](docs/commands/centromeres.md) | Extract centromere coordinates |
 | [`karyoscope karyotype`](docs/commands/karyotype.md) | Render karyotype visualization |
