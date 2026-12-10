@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`build` warns about hierarchy nodes that can hold no k-mers, and
+  `--collapse-single-child` removes them.** A node with exactly one child and no
+  sequence of its own (not a BED label or FASTA input) is the lowest common
+  ancestor of no two nodes below it, so no k-mer is assigned to it and `annotate`
+  never reports it. `build` now logs a warning naming each such node and its
+  child, per feature set (at most 20, then a count); the build continues and the
+  database is unchanged. With `--collapse-single-child` (per set in a spec,
+  `collapse_single_child: true`) each such node is removed instead and its only
+  child takes its place under the node's parent, along with the node's priority
+  when the set has a priority file, so no k-mer's label changes. The root is
+  neither reported nor removed.
 - **Strand-dependent feature sets survive scaffolding.** A manifest may declare
   `feature_set_options.<set>.flip_labels` -- how each label changes when a contig
   is reverse-complemented -- e.g. `plus: minus, minus: plus` for the `strand` set

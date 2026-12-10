@@ -257,6 +257,24 @@ def test_spec_explicit_tuning_defaults_override_yaml(
     assert spec.forward_only is True
 
 
+def test_collapse_single_child_flag_applies_to_every_set(
+    cli_runner: CliRunner, inputs, stub_build, tmp_path: Path
+) -> None:
+    genome, bed = inputs
+    base = ["build", "--id", "HKS_x", "--sequence", str(genome), "--db-root", str(tmp_path / "db")]
+    sets = ["--feature-set", f"repeat={bed}", "--feature-set", f"gene={bed}"]
+
+    result = cli_runner.invoke(main, [*base, *sets], catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    assert [fs.collapse_single_child for fs in stub_build["spec"].feature_sets] == [False, False]
+
+    result = cli_runner.invoke(
+        main, [*base, *sets, "--collapse-single-child"], catch_exceptions=False
+    )
+    assert result.exit_code == 0, result.output
+    assert [fs.collapse_single_child for fs in stub_build["spec"].feature_sets] == [True, True]
+
+
 @pytest.mark.parametrize(
     "flag,value",
     [
@@ -271,6 +289,7 @@ def test_spec_explicit_tuning_defaults_override_yaml(
         ("--colors", "repeat={bed}"),
         ("--flatten", None),
         ("--variable-k", None),
+        ("--collapse-single-child", None),
         ("--s", "51"),
         ("--s", "31"),
         ("--db-version", "9.0.0"),

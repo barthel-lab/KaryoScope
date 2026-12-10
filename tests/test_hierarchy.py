@@ -11,6 +11,7 @@ from karyoscope.core.io.hierarchy import (
     Hierarchy,
     HierarchyError,
     HierarchyRow,
+    collapse_single_child_nodes,
     parse_hierarchy,
     validate_hierarchy,
 )
@@ -66,6 +67,55 @@ def test_nodes_includes_root(tmp_path: Path) -> None:
     h = parse_hierarchy(_write(tmp_path, _SAMPLE))
     assert REQUIRED_ROOT in h.nodes("chromosome")
     assert REQUIRED_ROOT in h.nodes("region")
+
+
+def test_single_child_nodes(tmp_path: Path) -> None:
+    """One entry per node with exactly one child, the root included."""
+    h = parse_hierarchy(_write(tmp_path, _SAMPLE))
+    # chromosome: categorized -> autosome -> {chr1, chr2}
+    assert h.single_child_nodes("chromosome") == [(REQUIRED_ROOT, "autosome")]
+    # region: categorized -> centromeric -> aSat -> {rA, rB}; a chain reports each link
+    assert h.single_child_nodes("region") == [
+        (REQUIRED_ROOT, "centromeric"),
+        ("centromeric", "aSat"),
+    ]
+
+
+def test_collapse_single_child_nodes_reattaches_the_child() -> None:
+    edges = [("LINE", "Transposon"), ("Transposon", "categorized"), ("SINE", "categorized")]
+    new_edges, replaced = collapse_single_child_nodes(edges)
+    assert new_edges == [("LINE", "categorized"), ("SINE", "categorized")]
+    assert replaced == {"Transposon": "LINE"}
+
+
+def test_collapse_single_child_nodes_removes_a_chain_as_a_whole() -> None:
+    edges = [
+        ("HPV41", "Nu_1"),
+        ("Nu_1", "Nu"),
+        ("Nu", "categorized"),
+        ("HPV1", "categorized"),
+    ]
+    new_edges, replaced = collapse_single_child_nodes(edges)
+    assert new_edges == [("HPV41", "categorized"), ("HPV1", "categorized")]
+    assert replaced == {"Nu_1": "HPV41", "Nu": "HPV41"}
+
+
+def test_collapse_single_child_nodes_keeps_the_root_and_kept_nodes() -> None:
+    # `categorized` has one child and so does `SINE`, which is in `keep`.
+    edges = [("LINE", "SINE"), ("SINE", "Genome"), ("ALU", "Genome"), ("Genome", "categorized")]
+    new_edges, replaced = collapse_single_child_nodes(edges, keep={"SINE"})
+    assert new_edges == edges
+    assert replaced == {}
+
+
+def test_collapse_single_child_nodes_leaves_nothing_to_collapse() -> None:
+    """The result has no single-child node left, bar the root and kept nodes."""
+    edges = [("a", "A"), ("A", "B"), ("b", "B"), ("B", "C"), ("C", "categorized")]
+    new_edges, replaced = collapse_single_child_nodes(edges)
+    assert replaced == {"A": "a", "C": "B"}
+    h = Hierarchy(rows=[HierarchyRow("s", c, p) for c, p in new_edges])
+    assert validate_hierarchy(h) == []
+    assert h.single_child_nodes("s") == [(REQUIRED_ROOT, "B")]
 
 
 def test_parse_tolerates_blank_lines(tmp_path: Path) -> None:

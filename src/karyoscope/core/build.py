@@ -34,6 +34,7 @@ from karyoscope.core.io.hierarchy import (
     REQUIRED_ROOT,
     Hierarchy,
     HierarchyRow,
+    collapse_single_child_nodes,
     validate_hierarchy,
 )
 from karyoscope.core.io.hks import (
@@ -57,6 +58,8 @@ class FeatureSetResult:
     mode: str  # "priority", "fixed", or "variable-k"
     leaves: list[str]
     background: str | None
+    #: Hierarchy nodes removed by ``collapse_single_child``, in hierarchy order.
+    collapsed: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -188,6 +191,8 @@ class _PreparedSet:
     #: 3-column for every build that doesn't ask for grouping.
     node_legend_groups: dict[str, str]
     feature_fastas: list[Path]  # for base-index input in mode B
+    #: Hierarchy nodes removed by ``collapse_single_child``.
+    collapsed: list[str] = field(default_factory=list)
 
 
 def _prepare_feature_set(
@@ -271,6 +276,31 @@ def _prepare_feature_set(
             + "\n  ".join(issues)
         )
 
+    # -- single-child nodes: collapse on request, otherwise warn --
+    single = _single_child_nodes(fs.name, hierarchy, leaves)
+    collapsed: list[str] = []
+    if single and fs.collapse_single_child:
+        old_parent = dict(edges)
+        edges, replaced = collapse_single_child_nodes(edges, keep=set(leaves))
+        hierarchy = Hierarchy(rows=[HierarchyRow(fs.name, c, p) for c, p in edges])
+        # The replacement now competes with the removed node's siblings, so it
+        # takes that node's priority. `plca` compares the priorities of the two
+        # children of the lowest common ancestor, which is the only place the
+        # removed node's priority was read. For a chain, the node that counted
+        # is the top one: the one whose parent stays.
+        for removed, replacement in replaced.items():
+            if old_parent[removed] not in replaced and removed in prios:
+                prios[replacement] = prios[removed]
+        collapsed = [node for node, _ in single]
+        logger.info(
+            "feature set %r: removed %d single-child hierarchy node(s): %s",
+            fs.name,
+            len(collapsed),
+            ", ".join(f"{node} (replaced by {replaced[node]})" for node in collapsed),
+        )
+    elif single:
+        _warn_single_child_nodes(fs.name, single)
+
     # Ordered, not the node *set*: this list determines colors.tsv's row order,
     # which must be reproducible across rebuilds and drives legend-group order.
     nodes = hierarchy.nodes_in_order(fs.name)
@@ -349,6 +379,7 @@ def _prepare_feature_set(
         node_colors=node_colors,
         node_legend_groups=node_legend_groups,
         feature_fastas=feature_fastas,
+        collapsed=collapsed,
     )
 
 
@@ -407,6 +438,69 @@ def _resolve_edges(
             f"the provided hierarchy: {missing if len(missing) <= 8 else [*missing[:8], '...']}"
         )
     return edges
+
+
+#: Most single-child nodes listed in one warning; the rest are counted.
+_MAX_SINGLE_CHILD_SHOWN = 20
+
+
+def _single_child_nodes(
+    fs_name: str, hierarchy: Hierarchy, leaves: list[str]
+) -> list[tuple[str, str]]:
+    """Return ``(node, only_child)`` for the nodes of a set that can hold no k-mer.
+
+    HKS labels a k-mer with a node it was seen under, or -- when it was seen
+    under several -- with one of those nodes or their lowest common ancestor
+    (plain LCA, priority-aware LCA and variable-k all return one of the three).
+    A node with exactly one child is the lowest common ancestor of no two nodes
+    below it, so unless it has sequence of its own (it is one of ``leaves``, the
+    names handed to ``hks add-feature-set``) no k-mer resolves to it and
+    ``annotate`` never reports it.
+
+    The root is left out: it is required, so it cannot be removed.
+    """
+    labelled = set(leaves)
+    return [
+        (node, child)
+        for node, child in hierarchy.single_child_nodes(fs_name)
+        if node != REQUIRED_ROOT and node not in labelled
+    ]
+
+
+def _warn_single_child_nodes(fs_name: str, single: list[tuple[str, str]]) -> None:
+    """Log the warning for the ``(node, only_child)`` pairs of one feature set."""
+    lines = [f"{node} (only child: {child})" for node, child in single[:_MAX_SINGLE_CHILD_SHOWN]]
+    if len(single) > _MAX_SINGLE_CHILD_SHOWN:
+        lines.append(f"... and {len(single) - _MAX_SINGLE_CHILD_SHOWN} more")
+    if len(single) == 1:
+        head = (
+            "1 hierarchy node will be assigned 0 k-mers. No annotation will include "
+            "the corresponding label"
+        )
+        why = "This node is not assigned any sequence and has exactly one child in the hierarchy"
+        without = "To build a database without it"
+        effect = "The node is then replaced by its child"
+    else:
+        head = (
+            f"{len(single)} hierarchy nodes will be assigned 0 k-mers. No annotation will "
+            "include the corresponding labels"
+        )
+        why = (
+            "These nodes are not assigned any sequence and have exactly one child in the hierarchy"
+        )
+        without = "To build a database without them"
+        effect = "Each node is then replaced by its child"
+    logger.warning(
+        "feature set %r: %s:\n  %s\n"
+        "  %s. %s, add --collapse-single-child (`collapse_single_child: true` on the "
+        "feature set in a spec file). %s, which takes the priority of the replaced node.",
+        fs_name,
+        head,
+        "\n  ".join(lines),
+        why,
+        without,
+        effect,
+    )
 
 
 def _ensure_fai(fasta: Path) -> Path:
@@ -516,6 +610,7 @@ def build_database(
                     mode=mode,
                     leaves=prep.leaves,
                     background=fs.background,
+                    collapsed=prep.collapsed,
                 )
             )
 

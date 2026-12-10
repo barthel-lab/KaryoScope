@@ -143,6 +143,21 @@ class Hierarchy:
                 seen.add(row.child)
         return ordered
 
+    def single_child_nodes(self, feature_set: str) -> list[tuple[str, str]]:
+        """Return ``(node, only_child)`` for every node of ``feature_set`` that
+        has exactly one child, in the order the nodes first appear as a parent.
+
+        The root is included when it has a single child. A k-mer is labelled
+        with a node that has sequence of its own or with the lowest common
+        ancestor of two such nodes, and a node with one child is never the
+        lowest common ancestor of two nodes below it, so callers use this to
+        find nodes that can hold no k-mers.
+        """
+        children: dict[str, list[str]] = {}
+        for row in self.rows_in(feature_set):
+            children.setdefault(row.parent, []).append(row.child)
+        return [(node, kids[0]) for node, kids in children.items() if len(kids) == 1]
+
     def count_by_feature_set(self) -> dict[str, int]:
         """Return ``{feature_set: row_count}`` for every feature set."""
         counts: dict[str, int] = {}
@@ -197,6 +212,42 @@ def parse_hierarchy(path: Path) -> Hierarchy:
             raise HierarchyError(f"{path}:{i}: all three columns must be non-empty: {raw!r}")
         rows.append(HierarchyRow(feature_set=feature_set, child=child, parent=parent))
     return Hierarchy(rows=rows)
+
+
+def collapse_single_child_nodes(
+    edges: list[tuple[str, str]], *, keep: set[str] | frozenset[str] = frozenset()
+) -> tuple[list[tuple[str, str]], dict[str, str]]:
+    """Remove every node that has exactly one child from one set's edge list.
+
+    ``edges`` is the ``(child, parent)`` list of a well-formed tree (validate it
+    first). A node is removed when it has exactly one child, has a parent (the
+    root stays) and is not in ``keep``; its child is attached to the nearest
+    ancestor that stays. A chain of such nodes is removed as a whole.
+
+    Returns ``(new_edges, replaced)``. ``new_edges`` keeps the input order of
+    the surviving edges. ``replaced`` maps each removed node to the node now in
+    its place.
+    """
+    parent = dict(edges)
+    children: dict[str, list[str]] = {}
+    for child, par in edges:
+        children.setdefault(par, []).append(child)
+    removable = {
+        node
+        for node, kids in children.items()
+        if len(kids) == 1 and node in parent and node not in keep
+    }
+
+    new_edges: list[tuple[str, str]] = []
+    replaced: dict[str, str] = {}
+    for child, par in edges:
+        if child in removable:
+            continue
+        while par in removable:
+            replaced[par] = child
+            par = parent[par]
+        new_edges.append((child, par))
+    return new_edges, replaced
 
 
 # --- validation ------------------------------------------------------
