@@ -174,3 +174,17 @@ def test_flatten_order_is_read_and_implies_flatten(tmp_path):
     assert fs.flatten is True
     # ... and it does not turn on per-k-mer priority resolution
     assert fs.priority is None
+
+
+def test_collapse_single_child_is_read_per_feature_set(tmp_path):
+    (tmp_path / "r.bed").write_text("chr1\t0\t10\tLINE\n")
+    (tmp_path / "g.fa").write_text(">chr1\nACGT\n")
+    spec_file = tmp_path / "spec.yaml"
+    spec_file.write_text(
+        "id: HKS_x\nversion: 1.0.0\nsequence: g.fa\nfeature_sets:\n"
+        "  - name: repeat\n    bed: r.bed\n    collapse_single_child: true\n"
+        "  - name: gene\n    bed: r.bed\n"
+    )
+    repeat, gene = BuildSpec.from_yaml(spec_file).feature_sets
+    assert repeat.collapse_single_child is True
+    assert gene.collapse_single_child is False

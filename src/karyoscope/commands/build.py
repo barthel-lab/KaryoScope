@@ -132,6 +132,14 @@ def _named_str_map(values: tuple[str, ...], flag: str) -> dict[str, str]:
     "in the simple form. Not combinable with --priority.",
 )
 @click.option(
+    "--collapse-single-child",
+    "collapse_single_child",
+    is_flag=True,
+    help="Remove hierarchy nodes that have exactly one child and no sequence of their own; "
+    "the child takes the node's place and its priority. Such a node holds no k-mers, so no "
+    "label changes. Applies to all feature sets in the simple form.",
+)
+@click.option(
     "--spec",
     "spec_path",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
@@ -214,6 +222,7 @@ def cmd(
     colors_raw: tuple[str, ...],
     flatten: bool,
     variable_k: bool,
+    collapse_single_child: bool,
     spec_path: Path | None,
     db_version: str,
     s: int,
@@ -250,6 +259,7 @@ def cmd(
             colors_raw=colors_raw,
             flatten=flatten,
             variable_k=variable_k,
+            collapse_single_child=collapse_single_child,
             db_version=db_version,
             s=s,
             threads=threads,
@@ -342,6 +352,7 @@ def _build_spec(
     colors_raw: tuple[str, ...],
     flatten: bool,
     variable_k: bool,
+    collapse_single_child: bool,
     db_version: str,
     s: int,
     threads: int,
@@ -363,6 +374,7 @@ def _build_spec(
             "colors_raw": ("--colors", colors_raw),
             "flatten": ("--flatten", flatten),
             "variable_k": ("--variable-k", variable_k),
+            "collapse_single_child": ("--collapse-single-child", collapse_single_child),
             "s": ("--s", s != 31),
             "db_version": ("--db-version", db_version != "1.0.0"),
         }
@@ -404,6 +416,7 @@ def _build_spec(
         colors=_named_path_map(colors_raw, "--colors"),
         flatten=flatten,
         variable_k=variable_k,
+        collapse_single_child=collapse_single_child,
         s=s,
         threads=threads,
         mem_gigas=mem_gigas,
@@ -417,7 +430,12 @@ def _report(result: BuildResult) -> None:
     click.echo(f"Built {result.db_id} at {result.db_dir}")
     for fr in result.feature_sets:
         bg = f", background={fr.background}" if fr.background else ""
-        click.echo(f"  {fr.name}: {len(fr.leaves)} leaves, {fr.mode} mode{bg}")
+        gone = (
+            f", {len(fr.collapsed)} single-child node(s) removed from the hierarchy"
+            if fr.collapsed
+            else ""
+        )
+        click.echo(f"  {fr.name}: {len(fr.leaves)} leaves, {fr.mode} mode{bg}{gone}")
     if result.registered:
         click.echo(
             f"Registered {result.db_id}. Run `karyoscope info {result.db_id}` to inspect it."

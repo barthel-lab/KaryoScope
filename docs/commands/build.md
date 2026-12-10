@@ -49,6 +49,45 @@ The hierarchy also drives smoothing and rendering: `bin` and `karyotype` prefer
 leaf labels, so anything you want drawn must be a leaf rather than an interior
 node.
 
+#### Nodes with a single child
+
+`build` warns about every node that has exactly one child and no sequence of its
+own (it is not a label in the BED or one of the FASTA inputs). A k-mer is
+labelled with a node it was seen under, or with the lowest common ancestor of
+several, and a node with one child is the lowest common ancestor of no two nodes
+below it. No k-mer is assigned to such a node, so `annotate` never reports it:
+
+```
+# unitpos.hierarchy.txt
+5.8S.00   5.8S          # the only edge into 5.8S
+5.8S      pre_rRNA
+```
+
+```
+WARNING: feature set 'unitpos': 1 hierarchy node will be assigned 0 k-mers. No annotation will include the corresponding label:
+  5.8S (only child: 5.8S.00)
+  This node is not assigned any sequence and has exactly one child in the hierarchy. To build a database without it, add --collapse-single-child (`collapse_single_child: true` on the feature set in a spec file). The node is then replaced by its child, which takes the priority of the replaced node.
+```
+
+The build continues and the node stays in `hierarchy.tsv` and `colors.tsv`: a
+genus with a single species, for example, remains in the tree. The warning lists
+at most 20 nodes per feature set and counts the rest. The root is not reported,
+since it cannot be removed.
+
+`--collapse-single-child` (per set, `collapse_single_child: true`) builds
+without these nodes. Each one is removed and its only child is attached to the
+removed node's parent, so the hierarchy above becomes `5.8S.00  pre_rRNA`. A
+chain of such nodes is removed as a whole. No input file is edited: the change
+is to the hierarchy the database is built with, and the `build` summary gives
+the number of nodes removed (`-v` logs their names). Nodes with sequence of
+their own and the root are kept.
+
+With a priority file, the child takes the priority of the node it replaces, in
+place of its own. The removed node's priority was compared with those of its
+siblings, and the child is now in that position, so every k-mer keeps the label
+it would have had. For a chain, the priority is that of the topmost removed
+node. The priority file may still list the removed nodes.
+
 ### How labels are resolved
 
 HKS indexes **k-mers**, not coordinates. A feature set's BED is sliced into one
@@ -262,6 +301,7 @@ else.
 | `--flatten` | Pre-flatten overlapping BED regions to one label per base ([Priorities](#priorities)). |
 | `--flatten-order NAME=PATH` | Flatten order file for a feature set; implies `--flatten` for that set ([Priorities](#priorities)). Repeatable. |
 | `--variable-k` | Build a variable-k index, queryable at any k ≤ s ([Fixed-k and variable-k](#fixed-k-and-variable-k)). Not combinable with `--priority`. |
+| `--collapse-single-child` | Remove hierarchy nodes that have exactly one child and no sequence of their own; the child takes the node's place and its priority ([Nodes with a single child](#nodes-with-a-single-child)). Applies to all feature sets. |
 | `--spec FILE` | Build-spec YAML; database-definition flags must be placed in this file instead. |
 | `--db-version TEXT` | Database version, semver (default `1.0.0`). |
 | `-s`, `--s INTEGER` | Maximum query length / k-mer size (default `31`). |
@@ -280,9 +320,10 @@ else.
 
 When using `--spec`, set database-definition options in the YAML: `--id`,
 `--sequence`, `--feature-set`, `--background`, `--exclude`, `--flatten-order`,
-`--hierarchy`, `--priority`, `--colors`, `--flatten`, `--variable-k`, `--s`, and
-`--db-version` cannot be supplied alongside it. Explicitly supplying a default
-value (such as `--s 31`) is also rejected. The four permitted build overrides
+`--hierarchy`, `--priority`, `--colors`, `--flatten`, `--variable-k`,
+`--collapse-single-child`, `--s`, and `--db-version` cannot be supplied alongside
+it. Explicitly supplying a default value (such as `--s 31`) is also rejected.
+The four permitted build overrides
 are `--threads`, `--mem-gigas`, `--external-memory`, and `--forward-only`;
 omitting them preserves the YAML values, while explicitly supplying them
 replaces those values even if the supplied value equals the CLI default.
@@ -303,6 +344,7 @@ feature_sets:
     background: nonrepeat            # default "background"; null disables gap-fill
     priority: /path/repeat.priority.txt   # optional; enables priority mode
     hierarchy: /path/repeat.hierarchy.txt # optional; else a flat star
+    collapse_single_child: true           # optional; drop nodes that can hold no k-mers
     colors: /path/repeat.colors.tsv       # optional; else an auto palette
   - name: gene
     bed: /path/gene.bed

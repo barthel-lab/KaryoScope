@@ -65,6 +65,10 @@ class FeatureSetSpec:
     # :func:`karyoscope.core.build._build_base_index`. Mutually exclusive with
     # ``priority`` (an HKS constraint).
     variable_k: bool = False
+    #: Remove hierarchy nodes that have exactly one child and no sequence of
+    #: their own before the set is built. Such a node holds no k-mers; see
+    #: :func:`karyoscope.core.build._single_child_nodes`.
+    collapse_single_child: bool = False
 
     @property
     def mode(self) -> str:
@@ -109,6 +113,7 @@ class BuildSpec:
         flatten: bool = False,
         flatten_orders: dict[str, Path] | None = None,
         variable_k: bool = False,
+        collapse_single_child: bool = False,
         s: int = DEFAULT_S,
         threads: int = 4,
         mem_gigas: int = 8,
@@ -120,7 +125,8 @@ class BuildSpec:
 
         Every feature set is mode A (BED). Each mode-A set gap-fills by default,
         using ``backgrounds[name]`` if given else :data:`DEFAULT_BACKGROUND`.
-        ``flatten`` and ``variable_k`` apply to every set.
+        ``flatten``, ``variable_k`` and ``collapse_single_child`` apply to every
+        set.
         """
         backgrounds = backgrounds or {}
         hierarchies = hierarchies or {}
@@ -140,6 +146,7 @@ class BuildSpec:
                     flatten=flatten or name in (flatten_orders or {}),
                     flatten_order=(flatten_orders or {}).get(name),
                     variable_k=variable_k,
+                    collapse_single_child=collapse_single_child,
                 )
             )
         spec = cls(
@@ -241,6 +248,7 @@ class BuildSpec:
                         _resolve(entry["flatten_order"]) if entry.get("flatten_order") else None
                     ),
                     variable_k=bool(entry.get("variable_k", False)),
+                    collapse_single_child=bool(entry.get("collapse_single_child", False)),
                 )
             )
 
