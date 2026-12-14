@@ -1,4 +1,4 @@
-"""KaryoScope: rapid, alignment-free sequence annotation for the pangenome era."""
+"""KaryoScope for rapid, alignment-free sequence annotation in the pangenome era."""
 
 from karyoscope._version import __version__
 

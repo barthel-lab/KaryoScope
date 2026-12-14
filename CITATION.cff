@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-title: "KaryoScope: rapid, alignment-free sequence annotation for the pangenome era"
+title: "KaryoScope for rapid, alignment-free sequence annotation in the pangenome era"
 message: "If you use KaryoScope in your work, please cite our preprint as below."
 type: software
 authors:
