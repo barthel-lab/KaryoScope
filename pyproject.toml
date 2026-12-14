@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "karyoscope"
 dynamic = ["version"]
-description = "KaryoScope: rapid, alignment-free sequence annotation for the pangenome era."
+description = "KaryoScope for rapid, alignment-free sequence annotation in the pangenome era."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"

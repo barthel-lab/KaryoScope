@@ -174,7 +174,7 @@ def _configure_logging(verbosity: int) -> None:
 )
 @click.pass_context
 def main(ctx: click.Context, verbose: int, quiet: bool) -> None:
-    """KaryoScope: rapid, alignment-free sequence annotation for the pangenome era.
+    """KaryoScope for rapid, alignment-free sequence annotation in the pangenome era.
 
     Run a subcommand with ``--help`` to see its options, e.g.:
 
